@@ -357,7 +357,7 @@ private fun CatalogScreen(s:AppState,update:(AppState)->Unit,group:String?,choos
                             Muted(ex.description)
                         }
                         IconButton(onClick={update(s.copy(customWorkout=s.customWorkout + ex.name))}) {
-                            Icon(Icons.Default.Add,color=Color(0xFF9FAAFF),contentDescription="Добавить в тренировку")
+                            Text("+", color = Color(0xFF9FAAFF), fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
