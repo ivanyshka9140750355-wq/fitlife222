@@ -357,7 +357,9 @@ private fun CatalogScreen(s:AppState,update:(AppState)->Unit,group:String?,choos
                             Muted(ex.description)
                         }
                         IconButton(onClick={update(s.copy(customWorkout=s.customWorkout + ex.name))}) {
-                            Icon(Icons.Default.AddCircle,color=Color(0xFF9FAAFF),contentDescription="Добавить в тренировку")
+                            IconButton(onClick={update(s.copy(customWorkout=s.customWorkout + ex.name))}) {
+    Icon(Icons.Default.Add,color=Color(0xFF9FAAFF),contentDescription="Добавить в тренировку")
+}
                         }
                     }
                 }
@@ -371,9 +373,9 @@ private fun ExerciseDetail(ex:Exercise,s:AppState,back:()->Unit,fav:(String)->Un
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         TextButton(onClick=back) { Text("← Назад",color=Color.White) }
         Panel {
-            // Офлайн-иллюстрация-заглушка: карточка не зависит от интернета.
             Box(Modifier.fillMaxWidth().height(150.dp).background(Brush.linearGradient(listOf(Color(0xFF475569),Color(0xFF312E81))),RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center) {
-                • Icon(Icons.Default.Favorite,null,tint=Color.White.copy(.9f),modifier=Modifier.size(64.dp))
+                Icon(Icons.Default.Favorite,null,tint=Color.White.copy(.9f),modifier=Modifier.size(64.dp))
+            }
             }
             Spacer(Modifier.height(14.dp))
             H(ex.name)
