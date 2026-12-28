@@ -347,6 +347,15 @@ private fun CatalogScreen(s:AppState,update:(AppState)->Unit,group:String?,choos
                 H("Избранное и моя тренировка")
                 Muted("Избранное: ${s.favorites.size} • В моей тренировке: ${s.customWorkout.size}")
             } }
+        } else {
+            val list=if(group=="Избранное") exerciseList.filter { it.name in s.favorites } else exerciseList.filter { it.group==group }
+            items(list) { ex ->
+                Panel {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).clickable { open(ex) }) {
+                            Text(ex.name,color=Color.White,fontWeight=FontWeight.SemiBold)
+                            Muted(ex.description)
+                        }
                         IconButton(onClick={update(s.copy(customWorkout=s.customWorkout + ex.name))}) {
                             Icon(Icons.Default.Add,color=Color(0xFF9FAAFF),contentDescription="Добавить в тренировку")
                         }
