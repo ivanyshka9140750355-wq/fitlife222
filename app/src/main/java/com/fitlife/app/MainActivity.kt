@@ -289,7 +289,7 @@ private fun HealthScreen() {
         } }
     }
 }
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ResultsScreen(s:AppState,update:(AppState)->Unit) {
     var exercise by remember { mutableStateOf("Жим лёжа") }
@@ -347,19 +347,8 @@ private fun CatalogScreen(s:AppState,update:(AppState)->Unit,group:String?,choos
                 H("Избранное и моя тренировка")
                 Muted("Избранное: ${s.favorites.size} • В моей тренировке: ${s.customWorkout.size}")
             } }
-        } else {
-            val list=if(group=="Избранное") exerciseList.filter { it.name in s.favorites } else exerciseList.filter { it.group==group }
-            items(list) { ex ->
-                Panel {
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).clickable { open(ex) }) {
-                            Text(ex.name,color=Color.White,fontWeight=FontWeight.SemiBold)
-                            Muted(ex.description)
-                        }
                         IconButton(onClick={update(s.copy(customWorkout=s.customWorkout + ex.name))}) {
-                            IconButton(onClick={update(s.copy(customWorkout=s.customWorkout + ex.name))}) {
-    Icon(Icons.Default.Add,color=Color(0xFF9FAAFF),contentDescription="Добавить в тренировку")
-}
+                            Icon(Icons.Default.Add,color=Color(0xFF9FAAFF),contentDescription="Добавить в тренировку")
                         }
                     }
                 }
@@ -375,7 +364,6 @@ private fun ExerciseDetail(ex:Exercise,s:AppState,back:()->Unit,fav:(String)->Un
         Panel {
             Box(Modifier.fillMaxWidth().height(150.dp).background(Brush.linearGradient(listOf(Color(0xFF475569),Color(0xFF312E81))),RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center) {
                 Icon(Icons.Default.Favorite,null,tint=Color.White.copy(.9f),modifier=Modifier.size(64.dp))
-            }
             }
             Spacer(Modifier.height(14.dp))
             H(ex.name)
