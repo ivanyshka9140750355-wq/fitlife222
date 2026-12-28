@@ -339,7 +339,7 @@ private fun CatalogScreen(s:AppState,update:(AppState)->Unit,group:String?,choos
                     Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth().clickable { choose(g) }) {
                         Text(g,Modifier.weight(1f),color=Color.White,fontWeight=FontWeight.SemiBold,fontSize=17.sp)
                         Text("${exerciseList.count { it.group==g }} упражн.",color=Color.White.copy(.7f))
-                        Icon(Icons.Default.ChevronRight,null,tint=Color.White)
+                        Text(" ›",color=Color.White,fontSize=20.sp)
                     }
                 }
             }
@@ -373,7 +373,7 @@ private fun ExerciseDetail(ex:Exercise,s:AppState,back:()->Unit,fav:(String)->Un
         Panel {
             // Офлайн-иллюстрация-заглушка: карточка не зависит от интернета.
             Box(Modifier.fillMaxWidth().height(150.dp).background(Brush.linearGradient(listOf(Color(0xFF475569),Color(0xFF312E81))),RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center) {
-                Icon(Icons.Default.FitnessCenter,null,tint=Color.White.copy(.9f),modifier=Modifier.size(64.dp))
+                • Icon(Icons.Default.Favorite,null,tint=Color.White.copy(.9f),modifier=Modifier.size(64.dp))
             }
             Spacer(Modifier.height(14.dp))
             H(ex.name)
