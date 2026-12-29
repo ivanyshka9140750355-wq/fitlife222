@@ -228,65 +228,72 @@ Exercise("Подъёмы на носки", "Ноги", "Упражнение д�
 private val groups = listOf("Грудь", "Спина", "Плечи", "Бицепс", "Трицепс", "Предплечья", "Пресс", "Ноги")
 private val days = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
 private data class AppState(
-val planned: Set = emptySet(),
-val completed: Set = emptySet(),
-val favorites: Set = emptySet(),
-val customWorkout: Set = emptySet(),
-val logs: List = emptyList(),
-val results: List = emptyList(),
-val glass: Boolean = true,
-val color1: String = "#5865F2",
-val color2: String = "#A855F7",
-val reminder: String = "",
-val dayPlans: Map<String, List> = emptyMap(),
-val streak: Int = 0,
-val lastStreakDate: String = ""
+    val planned: Set<String> = emptySet(),
+    val completed: Set<String> = emptySet(),
+    val favorites: Set<String> = emptySet(),
+    val customWorkout: Set<String> = emptySet(),
+    val logs: List<String> = emptyList(),
+    val results: List<String> = emptyList(),
+    val glass: Boolean = true,
+    val color1: String = "#5865F2",
+    val color2: String = "#A855F7",
+    val reminder: String = "",
+    val dayPlans: Map<String, List<PlanExerciseItem>> = emptyMap(),
+    val streak: Int = 0,
+    val lastStreakDate: String = ""
 ) {
-fun json(): String {
-val o = JSONObject()
-fun putSet(k: String, s: Set) { o.put(k, JSONArray(s.toList())) }
-putSet("planned", planned); putSet("completed", completed); putSet("favorites", favorites); putSet("custom", customWorkout)
-o.put("logs", JSONArray(logs)); o.put("results", JSONArray(results)); o.put("glass", glass)
-o.put("c1", color1); o.put("c2", color2); o.put("reminder", reminder)
-o.put("streak", streak); o.put("lastStreakDate", lastStreakDate)
-val plansObj = JSONObject()
-dayPlans.forEach { (dayKey, items) ->
-val arr = JSONArray()
-items.forEach { arr.put(it.toJson()) }
-plansObj.put(dayKey, arr)
-}
-o.put("dayPlans", plansObj)
-return o.toString()
-}
-companion object {
-fun parse(s: String?): AppState {
-if (s.isNullOrBlank()) return AppState()
-return try {
-val o = JSONObject(s)
-fun set(k: String) = buildSet { val a = o.optJSONArray(k) ?: JSONArray(); for (i in 0 until a.length()) add(a.getString(i)) }
-fun list(k: String) = buildList { val a = o.optJSONArray(k) ?: JSONArray(); for (i in 0 until a.length()) add(a.getString(i)) }
-val plansMap = mutableMapOf<String, List>()
-val plansObj = o.optJSONObject("dayPlans")
-if (plansObj != null) {
-val keys = plansObj.keys()
-while (keys.hasNext()) {
-val k = keys.next()
-val arr = plansObj.optJSONArray(k) ?: JSONArray()
-val listItems = mutableListOf()
-for (i in 0 until arr.length()) {
-listItems.add(PlanExerciseItem.fromJson(arr.getJSONObject(i)))
-}
-plansMap[k] = listItems
-}
-}
-AppState(
-set("planned"), set("completed"), set("favorites"), set("custom"), list("logs"), list("results"),
-o.optBoolean("glass", true), o.optString("c1", "#5865F2"), o.optString("c2", "#A855F7"),
-o.optString("reminder", ""), plansMap, o.optInt("streak", 0), o.optString("lastStreakDate", "")
-)
-} catch (_: Exception) { AppState() }
-}
-}
+    fun json(): String {
+        val o = JSONObject()
+        fun putSet(k: String, s: Set<String>) { o.put(k, JSONArray(s.toList())) }
+        putSet("planned", planned); putSet("completed", completed); putSet("favorites", favorites); putSet("custom", customWorkout)
+        o.put("logs", JSONArray(logs)); o.put("results", JSONArray(results)); o.put("glass", glass)
+        o.put("c1", color1); o.put("c2", color2); o.put("reminder", reminder)
+        o.put("streak", streak); o.put("lastStreakDate", lastStreakDate)
+        val plansObj = JSONObject()
+        dayPlans.forEach { (dayKey, items) ->
+            val arr = JSONArray()
+            items.forEach { arr.put(it.toJson()) }
+            plansObj.put(dayKey, arr)
+        }
+        o.put("dayPlans", plansObj)
+        return o.toString()
+    }
+
+    companion object {
+        fun parse(s: String?): AppState {
+            if (s.isNullOrBlank()) return AppState()
+            return try {
+                val o = JSONObject(s)
+                fun set(k: String): Set<String> = buildSet {
+                    val a = o.optJSONArray(k) ?: JSONArray()
+                    for (i in 0 until a.length()) add(a.getString(i))
+                }
+                fun list(k: String): List<String> = buildList {
+                    val a = o.optJSONArray(k) ?: JSONArray()
+                    for (i in 0 until a.length()) add(a.getString(i))
+                }
+                val plansMap = mutableMapOf<String, List<PlanExerciseItem>>()
+                val plansObj = o.optJSONObject("dayPlans")
+                if (plansObj != null) {
+                    val keys = plansObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val arr = plansObj.optJSONArray(k) ?: JSONArray()
+                        val listItems = mutableListOf<PlanExerciseItem>()
+                        for (i in 0 until arr.length()) {
+                            listItems.add(PlanExerciseItem.fromJson(arr.getJSONObject(i)))
+                        }
+                        plansMap[k] = listItems
+                    }
+                }
+                AppState(
+                    set("planned"), set("completed"), set("favorites"), set("custom"), list("logs"), list("results"),
+                    o.optBoolean("glass", true), o.optString("c1", "#5865F2"), o.optString("c2", "#A855F7"),
+                    o.optString("reminder", ""), plansMap, o.optInt("streak", 0), o.optString("lastStreakDate", "")
+                )
+            } catch (_: Exception) { AppState() }
+        }
+    }
 }
 private fun todayIso(): String = try {
 LocalDate.now().toString()
