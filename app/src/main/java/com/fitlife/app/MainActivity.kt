@@ -154,7 +154,6 @@ private fun FitLifeApp(context: Context) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
                             Text("FitLife", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
-Используйте код с осторожностью.
 Text("Твой тренировочный дневник", color = Color.White.copy(.7f), fontSize = 13.sp)
 }
 Box {
