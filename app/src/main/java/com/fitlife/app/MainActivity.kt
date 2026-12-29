@@ -755,107 +755,108 @@ TextButton(onClick = { showCustomDialog = false }) { Text("Отмена", color 
 }
 @Composable
 private fun PlanEditorDialog(
-day: String,
-initialItems: List,
-onDismiss: () -> Unit,
-onSave: (List) -> Unit
+    day: String,
+    initialItems: List<PlanExerciseItem>,
+    onDismiss: () -> Unit,
+    onSave: (List<PlanExerciseItem>) -> Unit
 ) {
-val draft = remember {
-mutableStateListOf().apply {
-if (initialItems.isEmpty()) add(PlanExerciseItem()) else addAll(initialItems)
-}
-}
-AlertDialog(
-onDismissRequest = onDismiss,
-containerColor = Color(0xFF181C30),
-title = {
-Column {
-Text("План тренировки • $day", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-Text("Заполни упражнения на этот день", color = Color.White.copy(0.7f), fontSize = 12.sp)
-}
-},
-text = {
-LazyColumn(
-verticalArrangement = Arrangement.spacedBy(10.dp),
-modifier = Modifier.heightIn(max = 380.dp)
-) {
-items(draft.size) { idx ->
-val item = draft[idx]
-Surface(
-color = Color.White.copy(alpha = 0.08f),
-shape = RoundedCornerShape(14.dp),
-border = BorderStroke(1.dp, Color.White.copy(0.15f))
-) {
-Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-Row(verticalAlignment = Alignment.CenterVertically) {
-Text("Упражнение #${idx + 1}", color = Color(0xFFA5B4FC), fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
-if (draft.size > 1) {
-IconButton(
-onClick = { draft.removeAt(idx) },
-modifier = Modifier.size(28.dp)
-) {
-Icon(Icons.Default.Delete, "Удалить", tint = Color(0xFFFCA5A5), modifier = Modifier.size(18.dp))
-}
-}
-}
-Field(
-value = item.name,
-onChange = { draft[idx] = item.copy(name = it) },
-label = "Название упражнения"
-)
-Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-Field(
-value = item.weight,
-onChange = { draft[idx] = item.copy(weight = it) },
-label = "Вес, кг",
-numeric = true,
-modifier = Modifier.weight(1f)
-)
-Field(
-value = item.sets,
-onChange = { draft[idx] = item.copy(sets = it) },
-label = "Подходы",
-numeric = true,
-modifier = Modifier.weight(1f)
-)
-Field(
-value = item.reps,
-onChange = { draft[idx] = item.copy(reps = it) },
-label = "Повторы",
-numeric = true,
-modifier = Modifier.weight(1f)
-)
-}
-}
-}
-}
-item {
-OutlinedButton(
-onClick = { draft.add(PlanExerciseItem()) },
-modifier = Modifier.fillMaxWidth(),
-border = BorderStroke(1.dp, Color(0xFF818CF8))
-) {
-Icon(Icons.Default.Add, null, tint = Color(0xFFA5B4FC))
-Spacer(Modifier.width(6.dp))
-Text("Добавить ещё", color = Color(0xFFA5B4FC), fontWeight = FontWeight.Bold)
-}
-}
-}
-},
-confirmButton = {
-Button(onClick = {
-val valid = draft.filter { it.name.isNotBlank() }
-onSave(valid)
-}) {
-Text("Сохранить план")
-}
-},
-dismissButton = {
-TextButton(onClick = onDismiss) {
-Text("Отмена", color = Color.White.copy(0.75f))
-}
-}
-)
+    val draft = remember {
+        mutableStateListOf<PlanExerciseItem>().apply {
+            if (initialItems.isEmpty()) add(PlanExerciseItem()) else addAll(initialItems)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF181C30),
+        title = {
+            Column {
+                Text("План тренировки • $day", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("Заполни упражнения на этот день", color = Color.White.copy(0.7f), fontSize = 12.sp)
+            }
+        },
+        text = {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.heightIn(max = 380.dp)
+            ) {
+                items(draft.size) { idx ->
+                    val item = draft[idx]
+                    Surface(
+                        color = Color.White.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(0.15f))
+                    ) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Упражнение #${idx + 1}", color = Color(0xFFA5B4FC), fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                if (draft.size > 1) {
+                                    IconButton(
+                                        onClick = { draft.removeAt(idx) },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(Icons.Default.Delete, "Удалить", tint = Color(0xFFFCA5A5), modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                            Field(
+                                value = item.name,
+                                onChange = { draft[idx] = item.copy(name = it) },
+                                label = "Название упражнения"
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Field(
+                                    value = item.weight,
+                                    onChange = { draft[idx] = item.copy(weight = it) },
+                                    label = "Вес, кг",
+                                    numeric = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Field(
+                                    value = item.sets,
+                                    onChange = { draft[idx] = item.copy(sets = it) },
+                                    label = "Подходы",
+                                    numeric = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Field(
+                                    value = item.reps,
+                                    onChange = { draft[idx] = item.copy(reps = it) },
+                                    label = "Повторы",
+                                    numeric = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    OutlinedButton(
+                        onClick = { draft.add(PlanExerciseItem()) },
+                        modifier = Modifier.fillMaxWidth(),
+                        border = BorderStroke(1.dp, Color(0xFF818CF8))
+                    ) {
+                        Icon(Icons.Default.Add, null, tint = Color(0xFFA5B4FC))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Добавить ещё", color = Color(0xFFA5B4FC), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val valid = draft.filter { it.name.isNotBlank() }
+                onSave(valid)
+            }) {
+                Text("Сохранить план")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Отмена", color = Color.White.copy(0.75f))
+            }
+        }
+    )
 }
 @Composable
 private fun PlanScreen(s: AppState, update: (AppState) -> Unit) {
