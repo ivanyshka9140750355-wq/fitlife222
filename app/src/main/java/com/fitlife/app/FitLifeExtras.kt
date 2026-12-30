@@ -12,6 +12,10 @@ import java.time.LocalDate
 import java.time.temporal.WeekFields
 import java.util.Calendar
 
+internal typealias StringSet = Set<String>
+internal typealias StringList = List<String>
+internal typealias PlanItemList = List<PlanExerciseItem>
+
 internal fun getTodayDayShortName(): String {
     return try {
         when (LocalDate.now().dayOfWeek) {
