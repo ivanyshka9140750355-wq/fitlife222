@@ -60,9 +60,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.temporal.WeekFields
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -182,7 +180,7 @@ private fun vibratePhone(context: Context) {
 
 private data class Exercise(val name: String, val group: String, val description: String, val steps: String)
 
-private data class PlanExerciseItem(
+internal data class PlanExerciseItem(
     val name: String = "",
     val weight: String = "",
     val sets: String = "",
@@ -229,74 +227,25 @@ Exercise("Подъёмы на носки", "Ноги", "Упражнение д�
 )
 private val groups = listOf("Грудь", "Спина", "Плечи", "Бицепс", "Трицепс", "Предплечья", "Пресс", "Ноги")
 private val days = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-private fun currentDayShortName(): String {
-return try {
-when (LocalDate.now().dayOfWeek) {
-DayOfWeek.MONDAY -> "Пн"
-DayOfWeek.TUESDAY -> "Вт"
-DayOfWeek.WEDNESDAY -> "Ср"
-DayOfWeek.THURSDAY -> "Чт"
-DayOfWeek.FRIDAY -> "Пт"
-DayOfWeek.SATURDAY -> "Сб"
-DayOfWeek.SUNDAY -> "Вс"
-}
-} catch (_: Exception) {
-val cal = Calendar.getInstance()
-when (cal.get(Calendar.DAY_OF_WEEK)) {
-Calendar.MONDAY -> "Пн"
-Calendar.TUESDAY -> "Вт"
-Calendar.WEDNESDAY -> "Ср"
-Calendar.THURSDAY -> "Чт"
-Calendar.FRIDAY -> "Пт"
-Calendar.SATURDAY -> "Сб"
-else -> "Вс"
-}
-}
-}
-private fun currentIsoWeekKey(): String {
-return try {
-val now = LocalDate.now()
-val wf = WeekFields.ISO
-"${now.get(wf.weekBasedYear())}-W${now.get(wf.weekOfWeekBasedYear())}"
-} catch (_: Exception) {
-val cal = Calendar.getInstance().apply { firstDayOfWeek = Calendar.MONDAY }
-"${cal.get(Calendar.YEAR)}-W${cal.get(Calendar.WEEK_OF_YEAR)}"
-}
-}
 private data class AppState(
-val planned: Set = emptySet(),
-val completed: Set = emptySet(),
-val favorites: Set = emptySet(),
-val customWorkout: Set = emptySet(),
-val logs: List = emptyList(),
-val results: List = emptyList(),
+val planned: StringSet = emptySet(),
+val completed: StringSet = emptySet(),
+val favorites: StringSet = emptySet(),
+val customWorkout: StringSet = emptySet(),
+val logs: StringList = emptyList(),
+val results: StringList = emptyList(),
 val glass: Boolean = true,
 val color1: String = "#5865F2",
 val color2: String = "#A855F7",
 val reminder: String = "",
-val dayPlans: Map<String, List> = emptyMap(),
+val dayPlans: Map<String, PlanItemList> = emptyMap(),
 val streak: Int = 0,
 val lastStreakDate: String = "",
-val weekKey: String = currentIsoWeekKey()
+val weekKey: String = getCurrentIsoWeekKey()
 ) {
-fun ensureCurrentWeek(): AppState {
-val nowWeek = currentIsoWeekKey()
-if (weekKey.isBlank()) return copy(weekKey = nowWeek)
-if (weekKey != nowWeek) {
-val resetPlans = dayPlans.mapValues { (_, list) ->
-list.map { it.copy(done = false) }
-}
-return copy(
-completed = emptySet(),
-dayPlans = resetPlans,
-weekKey = nowWeek
-)
-}
-return this
-}
 fun json(): String {
 val o = JSONObject()
-fun putSet(k: String, s: Set) { o.put(k, JSONArray(s.toList())) }
+fun putSet(k: String, s: StringSet) { o.put(k, JSONArray(s.toList())) }
 putSet("planned", planned); putSet("completed", completed); putSet("favorites", favorites); putSet("custom", customWorkout)
 o.put("logs", JSONArray(logs)); o.put("results", JSONArray(results)); o.put("glass", glass)
 o.put("c1", color1); o.put("c2", color2); o.put("reminder", reminder)
@@ -316,15 +265,15 @@ fun parse(s: String?): AppState {
 if (s.isNullOrBlank()) return AppState()
 return try {
 val o = JSONObject(s)
-fun set(k: String): Set = buildSet {
+fun set(k: String): StringSet = buildSet {
 val a = o.optJSONArray(k) ?: JSONArray()
 for (i in 0 until a.length()) add(a.getString(i))
 }
-fun list(k: String): List = buildList {
+fun list(k: String): StringList = buildList {
 val a = o.optJSONArray(k) ?: JSONArray()
 for (i in 0 until a.length()) add(a.getString(i))
 }
-val plansMap = mutableMapOf<String, List>()
+val plansMap = mutableMapOf<String, PlanItemList>()
 val plansObj = o.optJSONObject("dayPlans")
 if (plansObj != null) {
 val keys = plansObj.keys()
@@ -338,269 +287,277 @@ listItems.add(PlanExerciseItem.fromJson(arr.getJSONObject(i)))
 plansMap[k] = listItems
 }
 }
-AppState(
+val parsed = AppState(
 set("planned"), set("completed"), set("favorites"), set("custom"), list("logs"), list("results"),
 o.optBoolean("glass", true), o.optString("c1", "#5865F2"), o.optString("c2", "#A855F7"),
 o.optString("reminder", ""), plansMap, o.optInt("streak", 0), o.optString("lastStreakDate", ""),
-o.optString("weekKey", currentIsoWeekKey())
-).ensureCurrentWeek()
+o.optString("weekKey", getCurrentIsoWeekKey())
+)
+val nowWeek = getCurrentIsoWeekKey()
+if (parsed.weekKey != nowWeek) {
+parsed.copy(
+completed = emptySet(),
+dayPlans = parsed.dayPlans.mapValues { entry -> entry.value.map { it.copy(done = false) } },
+weekKey = nowWeek
+)
+} else {
+parsed
+}
 } catch (_: Exception) { AppState() }
 }
 }
 }
 private fun todayIso(): String = try {
-LocalDate.now().toString()
+    LocalDate.now().toString()
 } catch (_: Exception) {
-val c = Calendar.getInstance()
-"${c.get(Calendar.YEAR)}-${c.get(Calendar.MONTH) + 1}-${c.get(Calendar.DAY_OF_MONTH)}"
+    val c = Calendar.getInstance()
+    "${c.get(Calendar.YEAR)}-${c.get(Calendar.MONTH) + 1}-${c.get(Calendar.DAY_OF_MONTH)}"
 }
+
 private fun markWorkoutCompletedWithStreak(s: AppState, dayLabel: String): AppState {
-val today = todayIso()
-val newStreak = when {
-s.lastStreakDate == today -> s.streak.coerceAtLeast(1)
-else -> s.streak + 1
+    val today = todayIso()
+    val newStreak = when {
+        s.lastStreakDate == today -> s.streak.coerceAtLeast(1)
+        else -> s.streak + 1
+    }
+    val done = s.completed + dayLabel
+    val logs = listOf("$dayLabel — выполнено (серия: $newStreak дн.)") + s.logs
+    return s.copy(completed = done, logs = logs, streak = newStreak, lastStreakDate = today)
 }
-val done = s.completed + dayLabel
-val logs = listOf("$dayLabel ($today) — выполнено (серия: $newStreak дн.)") + s.logs
-return s.copy(completed = done, logs = logs, streak = newStreak, lastStreakDate = today)
-}
+
 @Composable
 private fun SplashScreenView(onFinished: () -> Unit) {
-var startAnim by remember { mutableStateOf(false) }
-val logoScale by animateFloatAsState(
-targetValue = if (startAnim) 1f else 0.35f,
-animationSpec = spring(
-dampingRatio = Spring.DampingRatioMediumBouncy,
-stiffness = Spring.StiffnessLow
-),
-label = "logoScale"
-)
-val logoAlpha by animateFloatAsState(
-targetValue = if (startAnim) 1f else 0f,
-animationSpec = tween(durationMillis = 550),
-label = "logoAlpha"
-)
-val titleOffsetY by animateFloatAsState(
-targetValue = if (startAnim) 0f else 28f,
-animationSpec = tween(durationMillis = 650, delayMillis = 200, easing = FastOutSlowInEasing),
-label = "titleOffset"
-)
-val titleAlpha by animateFloatAsState(
-targetValue = if (startAnim) 1f else 0f,
-animationSpec = tween(durationMillis = 650, delayMillis = 200),
-label = "titleAlpha"
-)
-val subAlpha by animateFloatAsState(
-targetValue = if (startAnim) 1f else 0f,
-animationSpec = tween(durationMillis = 600, delayMillis = 550),
-label = "subAlpha"
-)
-LaunchedEffect(Unit) {
-startAnim = true
-delay(1850)
-onFinished()
+    var startAnim by remember { mutableStateOf(false) }
+    val logoScale by animateFloatAsState(
+        targetValue = if (startAnim) 1f else 0.35f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "logoScale"
+    )
+    val logoAlpha by animateFloatAsState(
+        targetValue = if (startAnim) 1f else 0f,
+        animationSpec = tween(durationMillis = 550),
+        label = "logoAlpha"
+    )
+    val titleOffsetY by animateFloatAsState(
+        targetValue = if (startAnim) 0f else 28f,
+        animationSpec = tween(durationMillis = 650, delayMillis = 200, easing = FastOutSlowInEasing),
+        label = "titleOffset"
+    )
+    val titleAlpha by animateFloatAsState(
+        targetValue = if (startAnim) 1f else 0f,
+        animationSpec = tween(durationMillis = 650, delayMillis = 200),
+        label = "titleAlpha"
+    )
+    val subAlpha by animateFloatAsState(
+        targetValue = if (startAnim) 1f else 0f,
+        animationSpec = tween(durationMillis = 600, delayMillis = 550),
+        label = "subAlpha"
+    )
+    LaunchedEffect(Unit) {
+        startAnim = true
+        delay(1850)
+        onFinished()
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF111827))
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .scale(logoScale)
+                    .alpha(logoAlpha)
+                    .size(116.dp)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(Color(0xFF6366F1).copy(alpha = 0.45f), Color.Transparent)
+                        ),
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color.White.copy(alpha = 0.12f),
+                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.25f)),
+                    modifier = Modifier.size(92.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_launcher),
+                        contentDescription = "FitLife Logo",
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(10.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                    )
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "FitLife",
+                fontSize = 38.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                letterSpacing = 1.sp,
+                modifier = Modifier
+                    .offset(y = titleOffsetY.dp)
+                    .alpha(titleAlpha)
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "made by Gemini",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFFA5B4FC),
+                letterSpacing = 1.2.sp,
+                modifier = Modifier.alpha(subAlpha)
+            )
+        }
+    }
 }
-Box(
-modifier = Modifier
-.fillMaxSize()
-.background(
-Brush.linearGradient(
-listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF111827))
-)
-),
-contentAlignment = Alignment.Center
-) {
-Column(horizontalAlignment = Alignment.CenterHorizontally) {
-Box(
-modifier = Modifier
-.scale(logoScale)
-.alpha(logoAlpha)
-.size(116.dp)
-.background(
-Brush.radialGradient(
-listOf(Color(0xFF6366F1).copy(alpha = 0.45f), Color.Transparent)
-),
-CircleShape
-),
-contentAlignment = Alignment.Center
-) {
-Surface(
-shape = RoundedCornerShape(28.dp),
-color = Color.White.copy(alpha = 0.12f),
-border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.25f)),
-modifier = Modifier.size(92.dp)
-) {
-Image(
-painter = painterResource(id = R.drawable.ic_launcher),
-contentDescription = "FitLife Logo",
-modifier = Modifier
-.fillMaxSize()
-.padding(10.dp)
-.clip(RoundedCornerShape(20.dp))
-)
-}
-}
-Spacer(Modifier.height(20.dp))
-Text(
-text = "FitLife",
-fontSize = 38.sp,
-fontWeight = FontWeight.ExtraBold,
-color = Color.White,
-letterSpacing = 1.sp,
-modifier = Modifier
-.offset(y = titleOffsetY.dp)
-.alpha(titleAlpha)
-)
-Spacer(Modifier.height(6.dp))
-Text(
-text = "made by Gemini",
-fontSize = 14.sp,
-fontWeight = FontWeight.Medium,
-color = Color(0xFFA5B4FC),
-letterSpacing = 1.2.sp,
-modifier = Modifier.alpha(subAlpha)
-)
-}
-}
-}
+
 @Composable
 private fun StreakBadge(streak: Int) {
-val infiniteTransition = rememberInfiniteTransition(label = "rainbowStreak")
-val shift by infiniteTransition.animateFloat(
-initialValue = 0f,
-targetValue = 600f,
-animationSpec = infiniteRepeatable(
-animation = tween(durationMillis = 2400, easing = LinearEasing),
-repeatMode = RepeatMode.Restart
-),
-label = "rainbowShift"
-)
-val rainbowColors = listOf(
-Color(0xFFEF4444),
-Color(0xFFF59E0B),
-Color(0xFF10B981),
-Color(0xFF3B82F6),
-Color(0xFF8B5CF6),
-Color(0xFFEC4899),
-Color(0xFFEF4444)
-)
-val isRainbow = streak > 150
-val solidColor = when {
-streak <= 0 -> Color(0xFF64748B)
-streak in 1..10 -> Color(0xFFEF4444)
-streak in 11..50 -> Color(0xFF3B82F6)
-streak in 51..75 -> Color(0xFF10B981)
-streak in 76..150 -> Color(0xFF8B5CF6)
-else -> Color(0xFFEC4899)
+    val infiniteTransition = rememberInfiniteTransition(label = "rainbowStreak")
+    val shift by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 600f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "rainbowShift"
+    )
+    val rainbowColors = listOf(
+        Color(0xFFEF4444),
+        Color(0xFFF59E0B),
+        Color(0xFF10B981),
+        Color(0xFF3B82F6),
+        Color(0xFF8B5CF6),
+        Color(0xFFEC4899),
+        Color(0xFFEF4444)
+    )
+    val isRainbow = streak > 150
+    val solidColor = when {
+        streak <= 0 -> Color(0xFF64748B)
+        streak in 1..10 -> Color(0xFFEF4444)
+        streak in 11..50 -> Color(0xFF3B82F6)
+        streak in 51..75 -> Color(0xFF10B981)
+        streak in 76..150 -> Color(0xFF8B5CF6)
+        else -> Color(0xFFEC4899)
+    }
+    val badgeBrush = if (isRainbow) {
+        Brush.linearGradient(
+            colors = rainbowColors,
+            start = Offset(shift, 0f),
+            end = Offset(shift + 300f, 150f)
+        )
+    } else {
+        Brush.linearGradient(listOf(solidColor, solidColor.copy(alpha = 0.78f)))
+    }
+    val rankLabel = when {
+        streak <= 0 -> "Старт"
+        streak in 1..10 -> "Новичок"
+        streak in 11..50 -> "Боец"
+        streak in 51..75 -> "Профи"
+        streak in 76..150 -> "Мастер"
+        else -> "Легенда"
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(badgeBrush)
+            .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("🔥", fontSize = 15.sp)
+            Spacer(Modifier.width(5.dp))
+            Column {
+                Text(
+                    text = "$streak дн.",
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp
+                )
+                Text(
+                    text = rankLabel,
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
 }
-val badgeBrush = if (isRainbow) {
-Brush.linearGradient(
-colors = rainbowColors,
-start = Offset(shift, 0f),
-end = Offset(shift + 300f, 150f)
-)
-} else {
-Brush.linearGradient(listOf(solidColor, solidColor.copy(alpha = 0.78f)))
-}
-val rankLabel = when {
-streak <= 0 -> "Старт"
-streak in 1..10 -> "Новичок"
-streak in 11..50 -> "Боец"
-streak in 51..75 -> "Профи"
-streak in 76..150 -> "Мастер"
-else -> "Легенда"
-}
-Box(
-modifier = Modifier
-.clip(RoundedCornerShape(16.dp))
-.background(badgeBrush)
-.border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-.padding(horizontal = 12.dp, vertical = 7.dp)
-) {
-Row(verticalAlignment = Alignment.CenterVertically) {
-Text("🔥", fontSize = 15.sp)
-Spacer(Modifier.width(5.dp))
-Column {
-Text(
-text = "$streak дн.",
-color = Color.White,
-fontWeight = FontWeight.ExtraBold,
-fontSize = 13.sp
-)
-Text(
-text = rankLabel,
-color = Color.White.copy(alpha = 0.9f),
-fontSize = 9.sp,
-fontWeight = FontWeight.SemiBold
-)
-}
-}
-}
-}
+
 @Composable
 private fun FitLifeApp(context: Context) {
-val scope = rememberCoroutineScope()
-var state by remember { mutableStateOf(AppState()) }
-var loaded by remember { mutableStateOf(false) }
-var showSplash by remember { mutableStateOf(true) }
-fun update(s: AppState) {
-val checked = s.ensureCurrentWeek()
-state = checked
-scope.launch { context.dataStore.edit { it[DATA_KEY] = checked.json() } }
-}
-LaunchedEffect(Unit) {
-val raw = context.dataStore.data.first()[DATA_KEY]
-val parsed = AppState.parse(raw)
-state = parsed
-if (raw != null && parsed.json() != raw) {
-context.dataStore.edit { it[DATA_KEY] = parsed.json() }
-}
-loaded = true
-}
-var tab by remember { mutableIntStateOf(0) }
-var menu by remember { mutableStateOf(false) }
-var settings by remember { mutableStateOf(false) }
-var selectedExercise by remember { mutableStateOf<Exercise?>(null) }
-var selectedGroup by remember { mutableStateOf<String?>(null) }
-val c1 = parseColor(state.color1, Color(0xFF5865F2))
-val c2 = parseColor(state.color2, Color(0xFFA855F7))
-val bg = Brush.linearGradient(listOf(c1.copy(alpha = if (state.glass) .22f else 1f), c2.copy(alpha = if (state.glass) .18f else 1f)))
-MaterialTheme(colorScheme = lightColorScheme(primary = c1, secondary = c2)) {
-if (showSplash) {
-SplashScreenView(onFinished = { showSplash = false })
-} else {
-Box(
-Modifier
-.fillMaxSize()
-.background(
-if (state.glass) Brush.linearGradient(
-listOf(Color(0xFF101426), Color(0xFF20213B), Color(0xFF111827))
-) else bg
-)
-.statusBarsPadding()
-) {
-if (!loaded) {
-CircularProgressIndicator(Modifier.align(Alignment.Center))
-} else if (settings) {
-SettingsScreen(state, { update(it) }, { settings = false })
-} else if (selectedExercise != null) {
-ExerciseDetail(
-selectedExercise!!, state, { selectedExercise = null },
-{ name -> update(state.copy(favorites = state.favorites + name)) },
-{ name -> update(state.copy(customWorkout = state.customWorkout + name)) },
-state.favorites.contains(selectedExercise!!.name), state.customWorkout.contains(selectedExercise!!.name)
-)
-} else {
-Column(Modifier.fillMaxSize().padding(16.dp)) {
-Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-Column(Modifier.weight(1f)) {
-Text("FitLife", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
-Text("Твой тренировочный дневник", color = Color.White.copy(.7f), fontSize = 13.sp)
-}
-StreakBadge(streak = state.streak)
-Spacer(Modifier.width(4.dp))
-Box {
-IconButton(onClick = { menu = true }) { Icon(Icons.Default.Menu, "Меню", tint = Color.White) }
+    val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf(AppState()) }
+    var loaded by remember { mutableStateOf(false) }
+    var showSplash by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        state = AppState.parse(context.dataStore.data.first()[DATA_KEY])
+        loaded = true
+    }
+    fun update(s: AppState) {
+        state = s
+        scope.launch { context.dataStore.edit { it[DATA_KEY] = s.json() } }
+    }
+    var tab by remember { mutableIntStateOf(0) }
+    var menu by remember { mutableStateOf(false) }
+    var settings by remember { mutableStateOf(false) }
+    var selectedExercise by remember { mutableStateOf<Exercise?>(null) }
+    var selectedGroup by remember { mutableStateOf<String?>(null) }
+    val c1 = parseColor(state.color1, Color(0xFF5865F2))
+    val c2 = parseColor(state.color2, Color(0xFFA855F7))
+    val bg = Brush.linearGradient(listOf(c1.copy(alpha = if (state.glass) .22f else 1f), c2.copy(alpha = if (state.glass) .18f else 1f)))
+    MaterialTheme(colorScheme = lightColorScheme(primary = c1, secondary = c2)) {
+        if (showSplash) {
+            SplashScreenView(onFinished = { showSplash = false })
+        } else {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        if (state.glass) Brush.linearGradient(
+                            listOf(Color(0xFF101426), Color(0xFF20213B), Color(0xFF111827))
+                        ) else bg
+                    )
+                    .statusBarsPadding()
+            ) {
+                if (!loaded) {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                } else if (settings) {
+                    SettingsScreen(state, { update(it) }, { settings = false })
+                } else if (selectedExercise != null) {
+                    ExerciseDetail(
+                        selectedExercise!!, state, { selectedExercise = null },
+                        { name -> update(state.copy(favorites = state.favorites + name)) },
+                        { name -> update(state.copy(customWorkout = state.customWorkout + name)) },
+                        state.favorites.contains(selectedExercise!!.name), state.customWorkout.contains(selectedExercise!!.name)
+                    )
+                } else {
+                    Column(Modifier.fillMaxSize().padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.weight(1f)) {
+                                Text("FitLife", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("Твой тренировочный дневник", color = Color.White.copy(.7f), fontSize = 13.sp)
+                            }
+                            StreakBadge(streak = state.streak)
+                            Spacer(Modifier.width(4.dp))
+                            Box {
+                                IconButton(onClick = { menu = true }) { Icon(Icons.Default.Menu, "Меню", tint = Color.White) }
 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
 DropdownMenuItem(text = { Text("Настройки оформления") }, onClick = { menu = false; settings = true }, leadingIcon = { Icon(Icons.Default.Palette, null) })
 DropdownMenuItem(text = { Text("Избранное") }, onClick = { menu = false; tab = 3; selectedGroup = "Избранное" }, leadingIcon = { Icon(Icons.Default.Favorite, null) })
@@ -816,9 +773,9 @@ TextButton(onClick = { showCustomDialog = false }) { Text("Отмена", color 
 @Composable
 private fun PlanEditorDialog(
 day: String,
-initialItems: List,
+initialItems: PlanItemList,
 onDismiss: () -> Unit,
-onSave: (List) -> Unit
+onSave: (PlanItemList) -> Unit
 ) {
 val draft = remember {
 mutableStateListOf().apply {
@@ -920,7 +877,7 @@ Text("Отмена", color = Color.White.copy(0.75f))
 @Composable
 private fun PlanScreen(s: AppState, update: (AppState) -> Unit) {
 val context = LocalContext.current
-val todayDay = remember { currentDayShortName() }
+val todayDay = remember { getTodayDayShortName() }
 var selectedDay by remember { mutableStateOf(todayDay) }
 var showPlanEditor by remember { mutableStateOf(false) }
 var showApplyAllConfirm by remember { mutableStateOf(false) }
@@ -964,14 +921,10 @@ modifier = Modifier
 .clickable { selectedDay = day }
 ) {
 Column(
-Modifier.padding(vertical = 10.dp).fillMaxWidth(),
+Modifier.padding(vertical = 12.dp).fillMaxWidth(),
 horizontalAlignment = Alignment.CenterHorizontally
 ) {
-Text(
-text = if (isToday) "$day •" else day,
-color = if (isToday) Color(0xFFFDE68A) else Color.White,
-fontWeight = FontWeight.Bold
-)
+Text(if (isToday) "$day •" else day, color = if (isToday) Color(0xFFFDE68A) else Color.White, fontWeight = FontWeight.Bold)
 Text(
 text = when {
 isDone -> "Готово ✓"
@@ -990,12 +943,7 @@ repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
 HorizontalDivider(color = Color.White.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 8.dp))
 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
 Column(Modifier.weight(1f)) {
-Text(
-text = if (selectedDay == todayDay) "День: $selectedDay (Сегодня)" else "День: $selectedDay",
-color = Color.White,
-fontWeight = FontWeight.Bold,
-fontSize = 17.sp
-)
+Text(if (selectedDay == todayDay) "День: $selectedDay (Сегодня)" else "День: $selectedDay", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
 Muted(if (dayExercises.isEmpty()) "Упражнений пока нет" else "Упражнений в плане: ${dayExercises.size}")
 }
 Button(onClick = { showPlanEditor = true }) {
@@ -1006,14 +954,8 @@ Text(if (dayExercises.isEmpty()) "Добавить план" else "Измени�
 }
 if (dayExercises.isNotEmpty()) {
 Spacer(Modifier.height(8.dp))
-OutlinedButton(
-onClick = { showApplyAllConfirm = true },
-modifier = Modifier.fillMaxWidth(),
-border = BorderStroke(1.dp, Color(0xFFA5B4FC).copy(alpha = 0.65f))
-) {
-Icon(Icons.Default.ContentCopy, null, tint = Color(0xFFA5B4FC), modifier = Modifier.size(16.dp))
-Spacer(Modifier.width(6.dp))
-Text("Применить ко всем дням", color = Color(0xFFA5B4FC), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+OutlinedButton(onClick = { showApplyAllConfirm = true }, modifier = Modifier.fillMaxWidth()) {
+Text("Применить ко всем дням", color = Color(0xFFA5B4FC))
 }
 }
 if (dayExercises.isNotEmpty()) {
@@ -1181,41 +1123,19 @@ showPlanEditor = false
 )
 }
 if (showApplyAllConfirm) {
-AlertDialog(
-onDismissRequest = { showApplyAllConfirm = false },
-containerColor = Color(0xFF181C30),
-title = {
-Text("Применить ко всем дням?", color = Color.White, fontWeight = FontWeight.Bold)
-},
-text = {
-Text(
-"Скопировать тренировку из дня «$selectedDay» на всю неделю (Пн–Вс)? После этого ты сможешь отдельно изменить любой день.",
-color = Color.White.copy(0.85f),
-fontSize = 14.sp
-)
-},
-confirmButton = {
-Button(onClick = {
+ApplyAllConfirmDialog(
+selectedDay = selectedDay,
+onConfirm = {
 val nextMap = s.dayPlans.toMutableMap()
 val nextPlanned = s.planned.toMutableSet()
 days.forEach { d ->
-val clonedList = dayExercises.map { item ->
-item.copy(done = (d == selectedDay && item.done))
-}
-nextMap[d] = clonedList
+nextMap[d] = dayExercises.map { it.copy(done = (d == selectedDay && it.done)) }
 nextPlanned.add(d)
 }
 update(s.copy(dayPlans = nextMap, planned = nextPlanned))
 showApplyAllConfirm = false
-}) {
-Text("Применить")
-}
 },
-dismissButton = {
-TextButton(onClick = { showApplyAllConfirm = false }) {
-Text("Отмена", color = Color.White.copy(0.75f))
-}
-}
+onDismiss = { showApplyAllConfirm = false }
 )
 }
 }
@@ -1324,7 +1244,7 @@ Spacer(Modifier.height(14.dp))
 val startH = growthPoints.first().second
 val endH = growthPoints.last().second
 val totalGain = (endH - startH).coerceAtLeast(0)
-Text("Ориентир к ${growthPoints.last().first} годам: ~endH см (+totalGain см)", color = Color(0xFF93C5FD), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+Text("Ориентир к ${growthPoints.last().first} годам: ~$endH см (+$totalGain см)", color = Color(0xFF93C5FD), fontWeight = FontWeight.Bold, fontSize = 15.sp)
 Spacer(Modifier.height(10.dp))
 val maxH = growthPoints.maxOf { it.second }.toFloat()
 val minH = (growthPoints.minOf { it.second } - 10).toFloat()
@@ -1458,7 +1378,7 @@ Spacer(Modifier.height(10.dp))
 Button(onClick = {
 if (weight.isNotBlank() && reps.isNotBlank()) {
 val badge = analysis?.third?.let { " [$it]" } ?: ""
-update(s.copy(results = listOf("exercise • weight кг × reps повт.badge") + s.results))
+update(s.copy(results = listOf("\(exercise • \)weight кг × \(reps повт.\)badge") + s.results))
 weight = ""; reps = ""
 }
 }, modifier = Modifier.fillMaxWidth()) { Text("Сохранить результат") }
@@ -1497,7 +1417,7 @@ Text(" ›", color = Color.White, fontSize = 20.sp)
 item {
 Panel {
 H("Избранное и моя тренировка")
-Muted("Избранное: s.favorites.size • В моей тренировке: {s.customWorkout.size}")
+Muted("Избранное: \({s.favorites.size} • В моей тренировке: \){s.customWorkout.size}")
 }
 }
 } else {
