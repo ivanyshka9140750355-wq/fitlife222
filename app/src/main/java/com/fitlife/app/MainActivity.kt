@@ -60,7 +60,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.WeekFields
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -218,6 +220,7 @@ private val exerciseList = listOf(
     Exercise("Разгибание рук на блоке", "Трицепс", "Упражнение для задней поверхности плеча.", "1. Прижми локти к корпусу. 2. Разогни руки плавно. 3. Верни рукоять под контролем."),
     Exercise("Разгибание руки с гантелью", "Трицепс", "Упражнение для трицепса.", "1. Зафиксируй плечо. 2. Разогни предплечье без рывка. 3. Вернись плавно."),
     Exercise("Сгибание кистей", "Предплечья", "Лёгкое упражнение для мышц предплечья.", "1. Упрись предплечьями. 2. Двигай кистями в комфортной амплитуде. 3. Не делай резких движений."),
+Используйте код с осторожностью.
 Exercise("Обратные сгибания кистей", "Предплечья", "Упражнение для разгибателей предплечья.", "1. Зафиксируй предплечья. 2. Подними кисти. 3. Медленно опусти."),
 Exercise("Планка", "Пресс", "Статическое упражнение для мышц корпуса.", "1. Поставь предплечья на пол. 2. Сохраняй ровное положение. 3. Дыши спокойно и остановись при дискомфорте."),
 Exercise("Скручивания", "Пресс", "Упражнение для мышц живота.", "1. Ляг на спину, согни колени. 2. Подними верх спины без рывка. 3. Плавно опустись."),
@@ -227,73 +230,128 @@ Exercise("Подъёмы на носки", "Ноги", "Упражнение д�
 )
 private val groups = listOf("Грудь", "Спина", "Плечи", "Бицепс", "Трицепс", "Предплечья", "Пресс", "Ноги")
 private val days = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+private fun currentDayShortName(): String {
+return try {
+when (LocalDate.now().dayOfWeek) {
+DayOfWeek.MONDAY -> "Пн"
+DayOfWeek.TUESDAY -> "Вт"
+DayOfWeek.WEDNESDAY -> "Ср"
+DayOfWeek.THURSDAY -> "Чт"
+DayOfWeek.FRIDAY -> "Пт"
+DayOfWeek.SATURDAY -> "Сб"
+DayOfWeek.SUNDAY -> "Вс"
+}
+} catch (_: Exception) {
+val cal = Calendar.getInstance()
+when (cal.get(Calendar.DAY_OF_WEEK)) {
+Calendar.MONDAY -> "Пн"
+Calendar.TUESDAY -> "Вт"
+Calendar.WEDNESDAY -> "Ср"
+Calendar.THURSDAY -> "Чт"
+Calendar.FRIDAY -> "Пт"
+Calendar.SATURDAY -> "Сб"
+else -> "Вс"
+}
+}
+}
+private fun currentIsoWeekKey(): String {
+return try {
+val now = LocalDate.now()
+val wf = WeekFields.ISO
+val week = now.get(wf.weekOfWeekBasedYear())
+val year = now.get(wf.weekBasedYear())
+"$year-W$week"
+} catch (_: Exception) {
+val cal = Calendar.getInstance().apply { firstDayOfWeek = Calendar.MONDAY }
+"${cal.get(Calendar.YEAR)}-W${cal.get(Calendar.WEEK_OF_YEAR)}"
+}
+}
 private data class AppState(
-    val planned: Set<String> = emptySet(),
-    val completed: Set<String> = emptySet(),
-    val favorites: Set<String> = emptySet(),
-    val customWorkout: Set<String> = emptySet(),
-    val logs: List<String> = emptyList(),
-    val results: List<String> = emptyList(),
-    val glass: Boolean = true,
-    val color1: String = "#5865F2",
-    val color2: String = "#A855F7",
-    val reminder: String = "",
-    val dayPlans: Map<String, List<PlanExerciseItem>> = emptyMap(),
-    val streak: Int = 0,
-    val lastStreakDate: String = ""
+val planned: Set = emptySet(),
+val completed: Set = emptySet(),
+val favorites: Set = emptySet(),
+val customWorkout: Set = emptySet(),
+val logs: List = emptyList(),
+val results: List = emptyList(),
+val glass: Boolean = true,
+val color1: String = "#5865F2",
+val color2: String = "#A855F7",
+val reminder: String = "",
+val dayPlans: Map<String, List> = emptyMap(),
+val streak: Int = 0,
+val lastStreakDate: String = "",
+val weekKey: String = currentIsoWeekKey()
 ) {
-    fun json(): String {
-        val o = JSONObject()
-        fun putSet(k: String, s: Set<String>) { o.put(k, JSONArray(s.toList())) }
-        putSet("planned", planned); putSet("completed", completed); putSet("favorites", favorites); putSet("custom", customWorkout)
-        o.put("logs", JSONArray(logs)); o.put("results", JSONArray(results)); o.put("glass", glass)
-        o.put("c1", color1); o.put("c2", color2); o.put("reminder", reminder)
-        o.put("streak", streak); o.put("lastStreakDate", lastStreakDate)
-        val plansObj = JSONObject()
-        dayPlans.forEach { (dayKey, items) ->
-            val arr = JSONArray()
-            items.forEach { arr.put(it.toJson()) }
-            plansObj.put(dayKey, arr)
-        }
-        o.put("dayPlans", plansObj)
-        return o.toString()
-    }
-
-    companion object {
-        fun parse(s: String?): AppState {
-            if (s.isNullOrBlank()) return AppState()
-            return try {
-                val o = JSONObject(s)
-                fun set(k: String): Set<String> = buildSet {
-                    val a = o.optJSONArray(k) ?: JSONArray()
-                    for (i in 0 until a.length()) add(a.getString(i))
-                }
-                fun list(k: String): List<String> = buildList {
-                    val a = o.optJSONArray(k) ?: JSONArray()
-                    for (i in 0 until a.length()) add(a.getString(i))
-                }
-                val plansMap = mutableMapOf<String, List<PlanExerciseItem>>()
-                val plansObj = o.optJSONObject("dayPlans")
-                if (plansObj != null) {
-                    val keys = plansObj.keys()
-                    while (keys.hasNext()) {
-                        val k = keys.next()
-                        val arr = plansObj.optJSONArray(k) ?: JSONArray()
-                        val listItems = mutableListOf<PlanExerciseItem>()
-                        for (i in 0 until arr.length()) {
-                            listItems.add(PlanExerciseItem.fromJson(arr.getJSONObject(i)))
-                        }
-                        plansMap[k] = listItems
-                    }
-                }
-                AppState(
-                    set("planned"), set("completed"), set("favorites"), set("custom"), list("logs"), list("results"),
-                    o.optBoolean("glass", true), o.optString("c1", "#5865F2"), o.optString("c2", "#A855F7"),
-                    o.optString("reminder", ""), plansMap, o.optInt("streak", 0), o.optString("lastStreakDate", "")
-                )
-            } catch (_: Exception) { AppState() }
-        }
-    }
+fun ensureCurrentWeek(): AppState {
+val nowWeek = currentIsoWeekKey()
+if (weekKey.isBlank()) {
+return copy(weekKey = nowWeek)
+}
+if (weekKey != nowWeek) {
+val resetPlans = dayPlans.mapValues { (_, list) ->
+list.map { it.copy(done = false) }
+}
+return copy(
+completed = emptySet(),
+dayPlans = resetPlans,
+weekKey = nowWeek
+)
+}
+return this
+}
+fun json(): String {
+val o = JSONObject()
+fun putSet(k: String, s: Set) { o.put(k, JSONArray(s.toList())) }
+putSet("planned", planned); putSet("completed", completed); putSet("favorites", favorites); putSet("custom", customWorkout)
+o.put("logs", JSONArray(logs)); o.put("results", JSONArray(results)); o.put("glass", glass)
+o.put("c1", color1); o.put("c2", color2); o.put("reminder", reminder)
+o.put("streak", streak); o.put("lastStreakDate", lastStreakDate)
+o.put("weekKey", weekKey)
+val plansObj = JSONObject()
+dayPlans.forEach { (dayKey, items) ->
+val arr = JSONArray()
+items.forEach { arr.put(it.toJson()) }
+plansObj.put(dayKey, arr)
+}
+o.put("dayPlans", plansObj)
+return o.toString()
+}
+companion object {
+fun parse(s: String?): AppState {
+if (s.isNullOrBlank()) return AppState()
+return try {
+val o = JSONObject(s)
+fun set(k: String): Set = buildSet {
+val a = o.optJSONArray(k) ?: JSONArray()
+for (i in 0 until a.length()) add(a.getString(i))
+}
+fun list(k: String): List = buildList {
+val a = o.optJSONArray(k) ?: JSONArray()
+for (i in 0 until a.length()) add(a.getString(i))
+}
+val plansMap = mutableMapOf<String, List>()
+val plansObj = o.optJSONObject("dayPlans")
+if (plansObj != null) {
+val keys = plansObj.keys()
+while (keys.hasNext()) {
+val k = keys.next()
+val arr = plansObj.optJSONArray(k) ?: JSONArray()
+val listItems = mutableListOf()
+for (i in 0 until arr.length()) {
+listItems.add(PlanExerciseItem.fromJson(arr.getJSONObject(i)))
+}
+plansMap[k] = listItems
+}
+}
+AppState(
+set("planned"), set("completed"), set("favorites"), set("custom"), list("logs"), list("results"),
+o.optBoolean("glass", true), o.optString("c1", "#5865F2"), o.optString("c2", "#A855F7"),
+o.optString("reminder", ""), plansMap, o.optInt("streak", 0), o.optString("lastStreakDate", ""),
+o.optString("weekKey", currentIsoWeekKey())
+).ensureCurrentWeek()
+} catch (_: Exception) { AppState() }
+}
+}
 }
 private fun todayIso(): String = try {
 LocalDate.now().toString()
@@ -308,7 +366,7 @@ s.lastStreakDate == today -> s.streak.coerceAtLeast(1)
 else -> s.streak + 1
 }
 val done = s.completed + dayLabel
-val logs = listOf("$dayLabel — выполнено (серия: $newStreak дн.)") + s.logs
+val logs = listOf("$dayLabel ($today) — выполнено (серия: $newStreak дн.)") + s.logs
 return s.copy(completed = done, logs = logs, streak = newStreak, lastStreakDate = today)
 }
 @Composable
@@ -490,13 +548,19 @@ val scope = rememberCoroutineScope()
 var state by remember { mutableStateOf(AppState()) }
 var loaded by remember { mutableStateOf(false) }
 var showSplash by remember { mutableStateOf(true) }
-LaunchedEffect(Unit) {
-state = AppState.parse(context.dataStore.data.first()[DATA_KEY])
-loaded = true
-}
 fun update(s: AppState) {
-state = s
-scope.launch { context.dataStore.edit { it[DATA_KEY] = s.json() } }
+val checked = s.ensureCurrentWeek()
+state = checked
+scope.launch { context.dataStore.edit { it[DATA_KEY] = checked.json() } }
+}
+LaunchedEffect(Unit) {
+val raw = context.dataStore.data.first()[DATA_KEY]
+val parsed = AppState.parse(raw)
+state = parsed
+if (raw != null && parsed.json() != raw) {
+context.dataStore.edit { it[DATA_KEY] = parsed.json() }
+}
+loaded = true
 }
 var tab by remember { mutableIntStateOf(0) }
 var menu by remember { mutableStateOf(false) }
@@ -518,6 +582,7 @@ if (state.glass) Brush.linearGradient(
 listOf(Color(0xFF101426), Color(0xFF20213B), Color(0xFF111827))
 ) else bg
 )
+.statusBarsPadding()
 ) {
 if (!loaded) {
 CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -755,114 +820,115 @@ TextButton(onClick = { showCustomDialog = false }) { Text("Отмена", color 
 }
 @Composable
 private fun PlanEditorDialog(
-    day: String,
-    initialItems: List<PlanExerciseItem>,
-    onDismiss: () -> Unit,
-    onSave: (List<PlanExerciseItem>) -> Unit
+day: String,
+initialItems: List,
+onDismiss: () -> Unit,
+onSave: (List) -> Unit
 ) {
-    val draft = remember {
-        mutableStateListOf<PlanExerciseItem>().apply {
-            if (initialItems.isEmpty()) add(PlanExerciseItem()) else addAll(initialItems)
-        }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Color(0xFF181C30),
-        title = {
-            Column {
-                Text("План тренировки • $day", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("Заполни упражнения на этот день", color = Color.White.copy(0.7f), fontSize = 12.sp)
-            }
-        },
-        text = {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.heightIn(max = 380.dp)
-            ) {
-                items(draft.size) { idx ->
-                    val item = draft[idx]
-                    Surface(
-                        color = Color.White.copy(alpha = 0.08f),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(0.15f))
-                    ) {
-                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Упражнение #${idx + 1}", color = Color(0xFFA5B4FC), fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                if (draft.size > 1) {
-                                    IconButton(
-                                        onClick = { draft.removeAt(idx) },
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Icon(Icons.Default.Delete, "Удалить", tint = Color(0xFFFCA5A5), modifier = Modifier.size(18.dp))
-                                    }
-                                }
-                            }
-                            Field(
-                                value = item.name,
-                                onChange = { draft[idx] = item.copy(name = it) },
-                                label = "Название упражнения"
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Field(
-                                    value = item.weight,
-                                    onChange = { draft[idx] = item.copy(weight = it) },
-                                    label = "Вес, кг",
-                                    numeric = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Field(
-                                    value = item.sets,
-                                    onChange = { draft[idx] = item.copy(sets = it) },
-                                    label = "Подходы",
-                                    numeric = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Field(
-                                    value = item.reps,
-                                    onChange = { draft[idx] = item.copy(reps = it) },
-                                    label = "Повторы",
-                                    numeric = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-                }
-                item {
-                    OutlinedButton(
-                        onClick = { draft.add(PlanExerciseItem()) },
-                        modifier = Modifier.fillMaxWidth(),
-                        border = BorderStroke(1.dp, Color(0xFF818CF8))
-                    ) {
-                        Icon(Icons.Default.Add, null, tint = Color(0xFFA5B4FC))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Добавить ещё", color = Color(0xFFA5B4FC), fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val valid = draft.filter { it.name.isNotBlank() }
-                onSave(valid)
-            }) {
-                Text("Сохранить план")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Отмена", color = Color.White.copy(0.75f))
-            }
-        }
-    )
+val draft = remember {
+mutableStateListOf().apply {
+if (initialItems.isEmpty()) add(PlanExerciseItem()) else addAll(initialItems.map { it.copy() })
+}
+}
+AlertDialog(
+onDismissRequest = onDismiss,
+containerColor = Color(0xFF181C30),
+title = {
+Column {
+Text("План тренировки • $day", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+Text("Заполни упражнения на этот день", color = Color.White.copy(0.7f), fontSize = 12.sp)
+}
+},
+text = {
+LazyColumn(
+verticalArrangement = Arrangement.spacedBy(10.dp),
+modifier = Modifier.heightIn(max = 380.dp)
+) {
+items(draft.size) { idx ->
+val item = draft[idx]
+Surface(
+color = Color.White.copy(alpha = 0.08f),
+shape = RoundedCornerShape(14.dp),
+border = BorderStroke(1.dp, Color.White.copy(0.15f))
+) {
+Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+Row(verticalAlignment = Alignment.CenterVertically) {
+Text("Упражнение #${idx + 1}", color = Color(0xFFA5B4FC), fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+if (draft.size > 1) {
+IconButton(
+onClick = { draft.removeAt(idx) },
+modifier = Modifier.size(28.dp)
+) {
+Icon(Icons.Default.Delete, "Удалить", tint = Color(0xFFFCA5A5), modifier = Modifier.size(18.dp))
+}
+}
+}
+Field(
+value = item.name,
+onChange = { draft[idx] = item.copy(name = it) },
+label = "Название упражнения"
+)
+Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+Field(
+value = item.weight,
+onChange = { draft[idx] = item.copy(weight = it) },
+label = "Вес, кг",
+numeric = true,
+modifier = Modifier.weight(1f)
+)
+Field(
+value = item.sets,
+onChange = { draft[idx] = item.copy(sets = it) },
+label = "Подходы",
+numeric = true,
+modifier = Modifier.weight(1f)
+)
+Field(
+value = item.reps,
+onChange = { draft[idx] = item.copy(reps = it) },
+label = "Повторы",
+numeric = true,
+modifier = Modifier.weight(1f)
+)
+}
+}
+}
+}
+item {
+OutlinedButton(
+onClick = { draft.add(PlanExerciseItem()) },
+modifier = Modifier.fillMaxWidth(),
+border = BorderStroke(1.dp, Color(0xFF818CF8))
+) {
+Icon(Icons.Default.Add, null, tint = Color(0xFFA5B4FC))
+Spacer(Modifier.width(6.dp))
+Text("Добавить ещё", color = Color(0xFFA5B4FC), fontWeight = FontWeight.Bold)
+}
+}
+}
+},
+confirmButton = {
+Button(onClick = {
+val valid = draft.filter { it.name.isNotBlank() }
+onSave(valid)
+}) {
+Text("Сохранить план")
+}
+},
+dismissButton = {
+TextButton(onClick = onDismiss) {
+Text("Отмена", color = Color.White.copy(0.75f))
+}
+}
+)
 }
 @Composable
 private fun PlanScreen(s: AppState, update: (AppState) -> Unit) {
 val context = LocalContext.current
-var selectedDay by remember { mutableStateOf("Пн") }
+val todayDay = remember { currentDayShortName() }
+var selectedDay by remember { mutableStateOf(todayDay) }
 var showPlanEditor by remember { mutableStateOf(false) }
+var showApplyAllConfirm by remember { mutableStateOf(false) }
 val permissionLauncher = rememberLauncherForActivityResult(
 ActivityResultContracts.RequestPermission()
 ) { }
@@ -872,12 +938,13 @@ LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = P
 item {
 Panel {
 H("Календарь тренировок")
-Muted("Зелёный — выполнено, синий — запланировано. Выбери день для настройки плана.")
+Muted("Сегодня: $todayDay. Отметки выполнения сбрасываются каждый понедельник, а сам план сохраняется навсегда.")
 Spacer(Modifier.height(12.dp))
 days.chunked(4).forEach { row ->
 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
 row.forEach { day ->
 val isSelected = selectedDay == day
+val isToday = day == todayDay
 val isDone = day in s.completed
 val isPlanned = day in s.planned || !s.dayPlans[day].isNullOrEmpty()
 val cardColor = when {
@@ -888,6 +955,7 @@ else -> Color.White.copy(alpha = 0.08f)
 }
 val borderColor = when {
 isSelected -> Color.White
+isToday -> Color(0xFFFBBF24)
 isDone -> Color(0xFF34D399)
 isPlanned -> Color(0xFF60A5FA)
 else -> Color.Transparent
@@ -895,16 +963,20 @@ else -> Color.Transparent
 Surface(
 color = cardColor,
 shape = RoundedCornerShape(14.dp),
-border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor),
+border = BorderStroke(if (isSelected || isToday) 2.dp else 1.dp, borderColor),
 modifier = Modifier
 .weight(1f)
 .clickable { selectedDay = day }
 ) {
 Column(
-Modifier.padding(vertical = 12.dp).fillMaxWidth(),
+Modifier.padding(vertical = 10.dp).fillMaxWidth(),
 horizontalAlignment = Alignment.CenterHorizontally
 ) {
-Text(day, color = Color.White, fontWeight = FontWeight.Bold)
+Text(
+text = if (isToday) "$day •" else day,
+color = if (isToday) Color(0xFFFDE68A) else Color.White,
+fontWeight = FontWeight.Bold
+)
 Text(
 text = when {
 isDone -> "Готово ✓"
@@ -923,13 +995,30 @@ repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
 HorizontalDivider(color = Color.White.copy(alpha = 0.15f), modifier = Modifier.padding(vertical = 8.dp))
 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
 Column(Modifier.weight(1f)) {
-Text("День: $selectedDay", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+Text(
+text = if (selectedDay == todayDay) "День: $selectedDay (Сегодня)" else "День: $selectedDay",
+color = Color.White,
+fontWeight = FontWeight.Bold,
+fontSize = 17.sp
+)
 Muted(if (dayExercises.isEmpty()) "Упражнений пока нет" else "Упражнений в плане: ${dayExercises.size}")
 }
 Button(onClick = { showPlanEditor = true }) {
 Icon(Icons.Default.Edit, null, modifier = Modifier.size(16.dp))
 Spacer(Modifier.width(5.dp))
 Text(if (dayExercises.isEmpty()) "Добавить план" else "Изменить")
+}
+}
+if (dayExercises.isNotEmpty()) {
+Spacer(Modifier.height(8.dp))
+OutlinedButton(
+onClick = { showApplyAllConfirm = true },
+modifier = Modifier.fillMaxWidth(),
+border = BorderStroke(1.dp, Color(0xFFA5B4FC).copy(alpha = 0.65f))
+) {
+Icon(Icons.Default.ContentCopy, null, tint = Color(0xFFA5B4FC), modifier = Modifier.size(16.dp))
+Spacer(Modifier.width(6.dp))
+Text("Применить ко всем дням", color = Color(0xFFA5B4FC), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 }
 }
 if (dayExercises.isNotEmpty()) {
@@ -1093,6 +1182,44 @@ nextPlanned.add(selectedDay)
 }
 update(s.copy(dayPlans = nextMap, planned = nextPlanned))
 showPlanEditor = false
+}
+)
+}
+if (showApplyAllConfirm) {
+AlertDialog(
+onDismissRequest = { showApplyAllConfirm = false },
+containerColor = Color(0xFF181C30),
+title = {
+Text("Применить ко всем дням?", color = Color.White, fontWeight = FontWeight.Bold)
+},
+text = {
+Text(
+"Скопировать тренировку из дня «$selectedDay» на всю неделю (Пн–Вс)? После этого ты сможешь отдельно изменить любой день.",
+color = Color.White.copy(0.85f),
+fontSize = 14.sp
+)
+},
+confirmButton = {
+Button(onClick = {
+val nextMap = s.dayPlans.toMutableMap()
+val nextPlanned = s.planned.toMutableSet()
+days.forEach { d ->
+val clonedList = dayExercises.map { item ->
+item.copy(done = (d == selectedDay && item.done))
+}
+nextMap[d] = clonedList
+nextPlanned.add(d)
+}
+update(s.copy(dayPlans = nextMap, planned = nextPlanned))
+showApplyAllConfirm = false
+}) {
+Text("Применить")
+}
+},
+dismissButton = {
+TextButton(onClick = { showApplyAllConfirm = false }) {
+Text("Отмена", color = Color.White.copy(0.75f))
+}
 }
 )
 }
@@ -1449,6 +1576,7 @@ Box(Modifier.fillMaxWidth().height(70.dp).background(Brush.linearGradient(listOf
 Spacer(Modifier.height(8.dp))
 Button(onClick = { update(s.copy(color1 = c1, color2 = c2)) }, modifier = Modifier.fillMaxWidth()) { Text("Сохранить цвета") }
 OutlinedButton(onClick = { update(s.copy(glass = true, color1 = "#5865F2", color2 = "#A855F7")) }, modifier = Modifier.fillMaxWidth()) { Text("Вернуть стандартную тему") }
+}
 }
 }
 }
