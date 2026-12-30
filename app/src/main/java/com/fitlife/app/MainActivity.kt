@@ -257,9 +257,7 @@ private fun currentIsoWeekKey(): String {
 return try {
 val now = LocalDate.now()
 val wf = WeekFields.ISO
-val week = now.get(wf.weekOfWeekBasedYear())
-val year = now.get(wf.weekBasedYear())
-"$year-W$week"
+"${now.get(wf.weekBasedYear())}-W${now.get(wf.weekOfWeekBasedYear())}"
 } catch (_: Exception) {
 val cal = Calendar.getInstance().apply { firstDayOfWeek = Calendar.MONDAY }
 "${cal.get(Calendar.YEAR)}-W${cal.get(Calendar.WEEK_OF_YEAR)}"
@@ -283,9 +281,7 @@ val weekKey: String = currentIsoWeekKey()
 ) {
 fun ensureCurrentWeek(): AppState {
 val nowWeek = currentIsoWeekKey()
-if (weekKey.isBlank()) {
-return copy(weekKey = nowWeek)
-}
+if (weekKey.isBlank()) return copy(weekKey = nowWeek)
 if (weekKey != nowWeek) {
 val resetPlans = dayPlans.mapValues { (_, list) ->
 list.map { it.copy(done = false) }
@@ -1433,7 +1429,7 @@ name in s.favorites -> " ♥ Избранное"
 else -> ""
 }
 DropdownMenuItem(
-text = { Text("nametag") },
+text = { Text(name + tag) },
 onClick = { exercise = name; expanded = false }
 )
 }
