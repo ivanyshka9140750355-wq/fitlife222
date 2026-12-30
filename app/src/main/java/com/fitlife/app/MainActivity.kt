@@ -1395,102 +1395,104 @@ else s.results.forEach { Text("• $it", color = Color.White, modifier = Modifie
 }
 @Composable
 private fun CatalogScreen(s: AppState, update: (AppState) -> Unit, group: String?, choose: (String?) -> Unit, open: (Exercise) -> Unit) {
-val showing = group ?: "Группы мышц"
-LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-item {
-Panel {
-H(showing)
-Muted(if (group == null) "Выбери группу мышц, чтобы посмотреть упражнения." else "Нажми на упражнение, чтобы открыть описание и инструкцию.")
-if (group != null) TextButton(onClick = { choose(null) }) { Text("← Все группы", color = Color.White) }
+    val showing = group ?: "Группы мышц"
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+        item {
+            Panel {
+                H(showing)
+                Muted(if (group == null) "Выбери группу мышц, чтобы посмотреть упражнения." else "Нажми на упражнение, чтобы открыть описание и инструкцию.")
+                if (group != null) TextButton(onClick = { choose(null) }) { Text("← Все группы", color = Color.White) }
+            }
+        }
+        if (group == null) {
+            items(groups) { g ->
+                Panel {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { choose(g) }) {
+                        Text(g, Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                        Text("${exerciseList.count { it.group == g }} упражн.", color = Color.White.copy(.7f))
+                        Text(" ›", color = Color.White, fontSize = 20.sp)
+                    }
+                }
+            }
+            item {
+                Panel {
+                    H("Избранное и моя тренировка")
+                    Muted("Избранное: ${s.favorites.size} • В моей тренировке: ${s.customWorkout.size}")
+                }
+            }
+        } else {
+            val list = if (group == "Избранное") exerciseList.filter { it.name in s.favorites } else exerciseList.filter { it.group == group }
+            items(list) { ex ->
+                Panel {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).clickable { open(ex) }) {
+                            Text(ex.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Muted(ex.description)
+                        }
+                        IconButton(onClick = { update(s.copy(customWorkout = s.customWorkout + ex.name)) }) {
+                            Text("+", color = Color(0xFF9FAAFF), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
-}
-if (group == null) {
-items(groups) { g ->
-Panel {
-Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { choose(g) }) {
-Text(g, Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-Text("${exerciseList.count { it.group == g }} упражн.", color = Color.White.copy(.7f))
-Text(" ›", color = Color.White, fontSize = 20.sp)
-}
-}
-}
-item {
-Panel {
-H("Избранное и моя тренировка")
-Muted("Избранное: \({s.favorites.size} • В моей тренировке: \){s.customWorkout.size}")
-}
-}
-} else {
-val list = if (group == "Избранное") exerciseList.filter { it.name in s.favorites } else exerciseList.filter { it.group == group }
-items(list) { ex ->
-Panel {
-Row(verticalAlignment = Alignment.CenterVertically) {
-Column(Modifier.weight(1f).clickable { open(ex) }) {
-Text(ex.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-Muted(ex.description)
-}
-IconButton(onClick = { update(s.copy(customWorkout = s.customWorkout + ex.name)) }) {
-Text("+", color = Color(0xFF9FAAFF), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-}
-}
-}
-}
-}
-}
-}
+
 @Composable
 private fun ExerciseDetail(ex: Exercise, s: AppState, back: () -> Unit, fav: (String) -> Unit, add: (String) -> Unit, isFav: Boolean, isAdded: Boolean) {
-Column(Modifier.fillMaxSize().padding(16.dp)) {
-TextButton(onClick = back) { Text("← Назад", color = Color.White) }
-Panel {
-Box(Modifier.fillMaxWidth().height(150.dp).background(Brush.linearGradient(listOf(Color(0xFF475569), Color(0xFF312E81))), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
-Icon(Icons.Default.Favorite, null, tint = Color.White.copy(.9f), modifier = Modifier.size(64.dp))
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        TextButton(onClick = back) { Text("← Назад", color = Color.White) }
+        Panel {
+            Box(Modifier.fillMaxWidth().height(150.dp).background(Brush.linearGradient(listOf(Color(0xFF475569), Color(0xFF312E81))), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Favorite, null, tint = Color.White.copy(.9f), modifier = Modifier.size(64.dp))
+            }
+            Spacer(Modifier.height(14.dp))
+            H(ex.name)
+            Muted(ex.group)
+            Spacer(Modifier.height(10.dp))
+            Text(ex.description, color = Color.White)
+            Spacer(Modifier.height(12.dp))
+            H("Как выполнять")
+            Text(ex.steps, color = Color.White, lineHeight = 24.sp)
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { fav(ex.name) }, modifier = Modifier.weight(1f)) {
+                    Icon(if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null)
+                    Spacer(Modifier.width(5.dp)); Text(if (isFav) "В избранном" else "В избранное")
+                }
+                Button(onClick = { add(ex.name) }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.Add, null); Spacer(Modifier.width(5.dp)); Text(if (isAdded) "Добавлено" else "В тренировку")
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Muted("Выполняй движения без боли и рывков. При освоении техники попроси тренера или другого квалифицированного взрослого помочь.")
+        }
+    }
 }
-Spacer(Modifier.height(14.dp))
-H(ex.name)
-Muted(ex.group)
-Spacer(Modifier.height(10.dp))
-Text(ex.description, color = Color.White)
-Spacer(Modifier.height(12.dp))
-H("Как выполнять")
-Text(ex.steps, color = Color.White, lineHeight = 24.sp)
-Spacer(Modifier.height(14.dp))
-Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-OutlinedButton(onClick = { fav(ex.name) }, modifier = Modifier.weight(1f)) {
-Icon(if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null)
-Spacer(Modifier.width(5.dp)); Text(if (isFav) "В избранном" else "В избранное")
-}
-Button(onClick = { add(ex.name) }, modifier = Modifier.weight(1f)) {
-Icon(Icons.Default.Add, null); Spacer(Modifier.width(5.dp)); Text(if (isAdded) "Добавлено" else "В тренировку")
-}
-}
-Spacer(Modifier.height(8.dp))
-Muted("Выполняй движения без боли и рывков. При освоении техники попроси тренера или другого квалифицированного взрослого помочь.")
-}
-}
-}
+
 @Composable
 private fun SettingsScreen(s: AppState, update: (AppState) -> Unit, back: () -> Unit) {
-var c1 by remember(s.color1) { mutableStateOf(s.color1) }
-var c2 by remember(s.color2) { mutableStateOf(s.color2) }
-Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-TextButton(onClick = back) { Text("← Назад", color = Color.White) }
-Panel {
-H("Оформление")
-Row(verticalAlignment = Alignment.CenterVertically) {
-Text("Жидкое стекло", Modifier.weight(1f), color = Color.White)
-Switch(checked = s.glass, onCheckedChange = { update(s.copy(glass = it)) })
-}
-Muted("Выключи переключатель, чтобы использовать обычный градиент.")
-Spacer(Modifier.height(12.dp))
-Field(c1, { c1 = it }, "Первый цвет HEX")
-Spacer(Modifier.height(6.dp))
-Field(c2, { c2 = it }, "Второй цвет HEX")
-Spacer(Modifier.height(8.dp))
-Box(Modifier.fillMaxWidth().height(70.dp).background(Brush.linearGradient(listOf(parseColor(c1, Color.Blue), parseColor(c2, Color.Magenta))), RoundedCornerShape(16.dp)))
-Spacer(Modifier.height(8.dp))
-Button(onClick = { update(s.copy(color1 = c1, color2 = c2)) }, modifier = Modifier.fillMaxWidth()) { Text("Сохранить цвета") }
-OutlinedButton(onClick = { update(s.copy(glass = true, color1 = "#5865F2", color2 = "#A855F7")) }, modifier = Modifier.fillMaxWidth()) { Text("Вернуть стандартную тему") }
-}
-}
+    var c1 by remember(s.color1) { mutableStateOf(s.color1) }
+    var c2 by remember(s.color2) { mutableStateOf(s.color2) }
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextButton(onClick = back) { Text("← Назад", color = Color.White) }
+        Panel {
+            H("Оформление")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Жидкое стекло", Modifier.weight(1f), color = Color.White)
+                Switch(checked = s.glass, onCheckedChange = { update(s.copy(glass = it)) })
+            }
+            Muted("Выключи переключатель, чтобы использовать обычный градиент.")
+            Spacer(Modifier.height(12.dp))
+            Field(c1, { c1 = it }, "Первый цвет HEX")
+            Spacer(Modifier.height(6.dp))
+            Field(c2, { c2 = it }, "Второй цвет HEX")
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().height(70.dp).background(Brush.linearGradient(listOf(parseColor(c1, Color.Blue), parseColor(c2, Color.Magenta))), RoundedCornerShape(16.dp)))
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { update(s.copy(color1 = c1, color2 = c2)) }, modifier = Modifier.fillMaxWidth()) { Text("Сохранить цвета") }
+            OutlinedButton(onClick = { update(s.copy(glass = true, color1 = "#5865F2", color2 = "#A855F7")) }, modifier = Modifier.fillMaxWidth()) { Text("Вернуть стандартную тему") }
+        }
+    }
 }
