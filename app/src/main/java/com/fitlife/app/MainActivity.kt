@@ -280,7 +280,7 @@ val keys = plansObj.keys()
 while (keys.hasNext()) {
 val k = keys.next()
 val arr = plansObj.optJSONArray(k) ?: JSONArray()
-val listItems = mutableListOf()
+val listItems = mutableListOf<PlanExerciseItem>()
 for (i in 0 until arr.length()) {
 listItems.add(PlanExerciseItem.fromJson(arr.getJSONObject(i)))
 }
@@ -778,7 +778,7 @@ onDismiss: () -> Unit,
 onSave: (PlanItemList) -> Unit
 ) {
 val draft = remember {
-mutableStateListOf().apply {
+mutableStateListOf<PlanExerciseItem>().apply {
 if (initialItems.isEmpty()) add(PlanExerciseItem()) else addAll(initialItems.map { it.copy() })
 }
 }
@@ -1378,7 +1378,7 @@ Spacer(Modifier.height(10.dp))
 Button(onClick = {
 if (weight.isNotBlank() && reps.isNotBlank()) {
 val badge = analysis?.third?.let { " [$it]" } ?: ""
-update(s.copy(results = listOf("\(exercise • \)weight кг × \(reps повт.\)badge") + s.results))
+update(s.copy(results = listOf("$exercise • $weight кг × $reps повт.$badge") + s.results))
 weight = ""; reps = ""
 }
 }, modifier = Modifier.fillMaxWidth()) { Text("Сохранить результат") }
